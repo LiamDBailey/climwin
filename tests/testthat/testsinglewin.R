@@ -654,3 +654,82 @@ test_that("spatial replication works with singlewin", {
   expect_true(round(test$Dataset$ModelAICc, 1) == 285.6)
   
 })
+
+test_that("spatial replication in singlewin is invariant to site row order", {
+
+  data(Mass, envir = environment())
+  Mass$Plot <- rep(c("B", "A"), length.out = nrow(Mass))
+  data(MassClimate, envir = environment())
+
+  ClimA <- MassClimate
+  ClimA$Plot <- "A"
+  # Give site B a shorter date range (still covering all Mass dates) and distinct temperatures
+  ClimB <- MassClimate[as.Date(MassClimate$Date, "%d/%m/%Y") >= as.Date("1966-01-01"), ]
+  ClimB$Temp <- ClimB$Temp + 100
+  ClimB$Plot <- "B"
+
+  Clim_AB <- rbind(ClimA, ClimB)
+  Clim_BA <- rbind(ClimB, ClimA)
+
+  res_AB <- singlewin(xvar = list(Temp = Clim_AB$Temp),
+                      cdate = Clim_AB$Date, bdate = Mass$Date,
+                      baseline = lm(Mass ~ 1, data = Mass),
+                      range = c(5, 3),
+                      type = "relative", stat = "mean",
+                      func = "lin", cmissing = FALSE,
+                      spatial = list(Mass$Plot, Clim_AB$Plot))
+
+  res_BA <- singlewin(xvar = list(Temp = Clim_BA$Temp),
+                      cdate = Clim_BA$Date, bdate = Mass$Date,
+                      baseline = lm(Mass ~ 1, data = Mass),
+                      range = c(5, 3),
+                      type = "relative", stat = "mean",
+                      func = "lin", cmissing = FALSE,
+                      spatial = list(Mass$Plot, Clim_BA$Plot))
+
+  expect_equal(res_BA$BestModelData$climate, res_AB$BestModelData$climate)
+  expect_equal(coef(res_BA$BestModel), coef(res_AB$BestModel))
+  expect_equal(res_BA$Dataset, res_AB$Dataset)
+
+  # Confirm consistency with slidingwin/convertdate on non-alphabetical site order
+  sl_BA <- slidingwin(xvar = list(Temp = Clim_BA$Temp),
+                      cdate = Clim_BA$Date, bdate = Mass$Date,
+                      baseline = lm(Mass ~ 1, data = Mass),
+                      range = c(5, 3),
+                      type = "relative", stat = "mean",
+                      func = "lin", cmissing = FALSE,
+                      spatial = list(Mass$Plot, Clim_BA$Plot))
+  sl_row <- sl_BA[[1]]$Dataset[sl_BA[[1]]$Dataset$WindowOpen == 5 &
+                                sl_BA[[1]]$Dataset$WindowClose == 3, ]
+  expect_equal(unname(coef(res_BA$BestModel)["climate"]), sl_row$ModelBeta)
+  expect_equal(res_BA$Dataset$deltaAICc, sl_row$deltaAICc)
+
+  # Also check weekly intervals and factor inputs with unused levels
+  res_week_AB <- singlewin(xvar = list(Temp = Clim_AB$Temp),
+                           cdate = Clim_AB$Date, bdate = Mass$Date,
+                           baseline = lm(Mass ~ 1, data = Mass),
+                           range = c(1, 0),
+                           type = "relative", stat = "mean",
+                           func = "lin", cmissing = FALSE, cinterval = "week",
+                           spatial = list(Mass$Plot, Clim_AB$Plot))
+  res_week_BA <- singlewin(xvar = list(Temp = Clim_BA$Temp),
+                           cdate = Clim_BA$Date, bdate = Mass$Date,
+                           baseline = lm(Mass ~ 1, data = Mass),
+                           range = c(1, 0),
+                           type = "relative", stat = "mean",
+                           func = "lin", cmissing = FALSE, cinterval = "week",
+                           spatial = list(Mass$Plot, Clim_BA$Plot))
+  expect_equal(res_week_BA$BestModelData$climate, res_week_AB$BestModelData$climate)
+
+  Clim_factor_plot <- factor(Clim_BA$Plot, levels = c("A", "B", "Unused"))
+  Mass_factor_plot <- factor(Mass$Plot, levels = c("A", "B", "Unused"))
+  res_fac <- singlewin(xvar = list(Temp = Clim_BA$Temp),
+                       cdate = Clim_BA$Date, bdate = Mass$Date,
+                       baseline = lm(Mass ~ 1, data = Mass),
+                       range = c(5, 3),
+                       type = "relative", stat = "mean",
+                       func = "lin", cmissing = FALSE,
+                       spatial = list(Mass_factor_plot, Clim_factor_plot))
+  expect_equal(res_fac$BestModelData$climate, res_AB$BestModelData$climate)
+
+})
