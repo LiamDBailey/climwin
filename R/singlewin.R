@@ -204,7 +204,7 @@ singlewin <- function(xvar, cdate, bdate, baseline,
   if(is.null(spatial) == FALSE){
     SUB.DATE <- list()
     NUM <- 1
-    for(i in levels(as.factor(spatial[[2]]))){
+    for(i in unique(spatial[[2]])){
      SUB <- cdate[which(spatial[[2]] == i)]
      SUB.DATE[[NUM]] <- data.frame(Date = seq(min(as.Date(SUB, format = "%d/%m/%Y")), max(as.Date(SUB, format = "%d/%m/%Y")), "days"),
                                    spatial = i)
@@ -229,7 +229,7 @@ singlewin <- function(xvar, cdate, bdate, baseline,
   cdate  <- as.Date(cdate, format = "%d/%m/%Y")
   
   if(is.null(spatial) == FALSE){
-    for(i in levels(as.factor(spatial[[2]]))){
+    for(i in unique(spatial[[2]])){
       SUB <- cdate[which(spatial[[2]] == i)]
       if (min(SUB) > min(bdate) | max(SUB) < max(bdate)){
         stop("Climate data does not cover all years of biological data. Please increase range of climate data")
